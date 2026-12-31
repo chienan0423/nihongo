@@ -65,6 +65,18 @@ button,input,select{border-radius:999px}.opt,.route button,.flash,select{border-
 .nav button{display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1.3}
 .route button{display:flex;align-items:center;gap:12px}.route button>div{min-width:0}
 .badge{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--c);color:var(--on);flex:none}
+.mind{position:relative;margin:12px 0;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding-left:22px}
+.mind svg.links{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.hub{position:relative;justify-self:start;margin-left:-22px;background:var(--c);color:var(--on);border-radius:18px;padding:12px 18px;font:900 18px/1.4 var(--jp);text-align:center}
+.node{position:relative;background:var(--card);border:2px solid var(--b);border-radius:14px;overflow:hidden;align-self:center}
+.node h3{margin:0;background:var(--b);color:var(--on);padding:5px 10px;font-size:14px}
+.node .ex{padding:6px 10px;border-color:var(--line)}.node h3+.ex{border-top:0}.node .jp{font-size:15px}.node .ex>div{font-size:13px}.node .say{padding:2px 8px;font-size:12px}
+.node>p{padding:6px 10px;margin:0}.wide{grid-column:1/-1}
+.b0{--b:#c2600f}.b1{--b:#1565b8}.b2{--b:#14804a}.b3{--b:#7040a8}.b4{--b:#bd3630}.b5{--b:#0b7a80}
+
+:root[data-theme="dark"] .b0{--b:#f0a056}:root[data-theme="dark"] .b1{--b:#69b0f5}:root[data-theme="dark"] .b2{--b:#55c78b}:root[data-theme="dark"] .b3{--b:#bd93ec}:root[data-theme="dark"] .b4{--b:#f2847c}:root[data-theme="dark"] .b5{--b:#4fc6cc}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .b0{--b:#f0a056}:root:not([data-theme="light"]) .b1{--b:#69b0f5}:root:not([data-theme="light"]) .b2{--b:#55c78b}:root:not([data-theme="light"]) .b3{--b:#bd93ec}:root:not([data-theme="light"]) .b4{--b:#f2847c}:root:not([data-theme="light"]) .b5{--b:#4fc6cc}}
+@media(min-width:640px){main.wide-map{max-width:980px}.mind{grid-template-columns:minmax(0,1fr) 150px minmax(0,1fr);column-gap:36px;padding-left:0}.hub{grid-column:2;justify-self:stretch;margin:0;align-self:center}.node.l{grid-column:1}.node.r{grid-column:3}}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap">
 </head><body>
@@ -334,6 +346,27 @@ const P={
 敬語會話:'<path d="M3 4h12v9H8l-5 4zM18 9h3v11l-4-3h-6v-1"/>'};
 P.單字主題=P.單字;
 const icon=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${P[n]||""}</svg>`;
+let view=get("view","map");
+function mind(d){
+ const n=d.blocks.length,half=Math.ceil(n/2);
+ const nodes=d.blocks.map(([t,...e],i)=>`<section class="node b${i%6} ${i<half?"l":"r"}" data-row="${i<half?i+1:i-half+1}"><h3>${i+1}　${t}</h3>${e.map(ex).join("")}</section>`).join("");
+ return`<div class="mind" data-rows="${half}"><svg class="links" aria-hidden="true"></svg><div class="hub">${d.t}</div>${nodes}</div>`;
+}
+function draw(){
+ const m=document.querySelector(".mind");if(!m)return;
+ const wide=matchMedia("(min-width:640px)").matches,hub=m.querySelector(".hub"),rows=+m.dataset.rows;
+ hub.style.gridRow=wide?`1 / span ${rows}`:"";
+ m.querySelectorAll(".node").forEach(x=>x.style.gridRow=wide?x.dataset.row:"");
+ const o=m.getBoundingClientRect(),h=hub.getBoundingClientRect();
+ const last=[...m.querySelectorAll(".node")].pop().getBoundingClientRect();
+ m.querySelector(".links").innerHTML=(wide?"":`<path d="M8 ${h.bottom-o.top-10}V${last.top-o.top+8}" fill="none" stroke="${getComputedStyle(hub).backgroundColor}" stroke-width="3"/>`)+[...m.querySelectorAll(".node")].map(x=>{
+  const r=x.getBoundingClientRect(),y=r.top-o.top+18,col=getComputedStyle(x).borderTopColor;let path;
+  if(wide){const left=x.classList.contains("l"),x1=(left?h.left:h.right)-o.left,y1=h.top-o.top+h.height/2,x2=(left?r.right:r.left)-o.left,mx=(x1+x2)/2;path=`M${x1} ${y1}C${mx} ${y1} ${mx} ${y} ${x2} ${y}`}
+  else path=`M8 ${y-10}Q8 ${y} 18 ${y}H${r.left-o.left}`;
+  return`<path d="${path}" fill="none" stroke="${col}" stroke-width="3" stroke-linecap="round"/>`}).join("");
+}
+addEventListener("resize",draw);
+if(document.fonts)document.fonts.ready.then(draw);
 const col=n=>document.body.style.setProperty("--c",`var(--n${n})`);
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const btns=(list,now,act)=>list.map(x=>`<button class="${x===now?"on":""}" data-a="${act}" data-v="${x}">${typeof x=="number"?"N"+x:x}</button>`).join("");
@@ -352,7 +385,8 @@ function render(){
  if(cur!==null){
   const d=D[cur];
   h=`<div class="row"><button data-a="back">← 回路線</button></div><h2>${d.t}</h2><p class="mut">N${d.lv}・${d.cat}</p><p>${d.intro}</p>`+
-  d.blocks.map(([t,...e],i)=>`<section class="sheet"><h3>${i+1}　${t}</h3>${e.map(ex).join("")}</section>`).join("")+
+  `<div class="seg"><button class="${view==="map"?"on":""}" data-a="view" data-v="map">心智圖</button><button class="${view==="list"?"on":""}" data-a="view" data-v="list">清單</button></div>`+
+  (view==="map"?mind(d):d.blocks.map(([t,...e],i)=>`<section class="sheet"><h3>${i+1}　${t}</h3>${e.map(ex).join("")}</section>`).join(""))+
   `<section class="sheet"><h3>常錯示範</h3><p class="jp no">✗ ${d.bad}</p><p class="jp ok">✓ ${d.good}</p><p>${d.why}</p></section><section class="sheet"><h3>記住</h3><p>${d.memo}</p></section><h3>兩題確認</h3>${qhtml()}<div class="row"><button class="${done.includes(d.t)?"on":""}" data-a="done">${done.includes(d.t)?"✓ 已蓋章（點一下取消）":"讀完了，蓋章"}</button>${D[cur+1]?`<button data-a="open" data-v="${cur+1}">下一站 →</button>`:""}</div>`;
  }else if(tab==="路線"){
   const n=pool().filter(d=>done.includes(d.t)).length;
@@ -387,6 +421,8 @@ function render(){
   h=sub(["動詞速查","讀書計畫"])+`<p>建議順序：每週 5 天讀新站或複習，每天約 30 分鐘。</p>`+[["第 1–3 週","N5","長音促音、は和が、に・で、て形、量詞"],["第 4–6 週","N4","許可禁止、四種如果、可能形、假朋友、旅行會話"],["第 7–9 週","N3","使役受身、敬語、ために・ように、擬態詞、職場漢字"],["第 10–12 週","N2","のに・くせに、わけがない、書面語、商務書信、慣用句"]].map(([w,l,t])=>`<section class="sheet"><h3>${w}・${l}</h3><p>${t}</p><p class="mut">每週：3 天讀新站、1 天單字卡、1 天測驗。</p></section>`).join("")+`<p class="mut">這是入門重點整理，不是日檢完整範圍，級數分類為學習參考。</p>`;
  }
  $("view").innerHTML=h;
+ const mn=document.querySelector("main");if(mn)mn.className=cur!==null&&view==="map"?"wide-map":"";
+ draw();
  if($("verb"))table();
 }
 function list(){
@@ -418,6 +454,7 @@ document.addEventListener("click",e=>{
  else if(a==="again"){const t=todaySet(level);t.q.push(t.q.shift());put("daily",daily);flip=false}
  else if(a==="learned"){const t=todaySet(level),k=t.q.shift();if(!known.includes(k)){known.push(k);saveK()}put("daily",daily);flip=false;
   if(!t.q.length&&!days.includes(ymd())){days.push(ymd());put("days",days)}}
+ else if(a==="view"){view=v;put("view",v)}
  else if(a==="scat")scat=v;
  else if(a==="sreload")serr=false;
  else if(a==="pos"){pos=v;page=0}
